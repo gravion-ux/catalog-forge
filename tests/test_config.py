@@ -61,3 +61,18 @@ def test_explicit_secret_wins_over_the_stored_file(tmp_path: Path) -> None:
     )
 
     assert settings.secret_key == "explicit-secret"
+
+def test_out_of_range_settings_are_clamped(tmp_path):
+    settings = load_settings({
+        "CATALOG_FORGE_DATA": str(tmp_path),
+        "CATALOG_FORGE_CRAWLER_MAX_CONCURRENCY": "-5",
+        "CATALOG_FORGE_CRAWLER_MAX_PAGES": "0",
+        "CATALOG_FORGE_CRAWLER_TIMEOUT_SECONDS": "-1",
+        "CATALOG_FORGE_SESSION_MAX_AGE_SECONDS": "999999999",
+        "CATALOG_FORGE_LOGIN_RATE_LIMIT_ATTEMPTS": "0",
+    })
+    assert settings.crawler_max_concurrency == 1
+    assert settings.crawler_max_pages == 1
+    assert settings.crawler_timeout_seconds == 1.0
+    assert settings.session_max_age_seconds == 7 * 24 * 3600
+    assert settings.login_rate_limit_attempts == 1

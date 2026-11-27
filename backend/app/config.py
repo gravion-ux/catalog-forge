@@ -63,7 +63,19 @@ def _load_or_create_secret(environ: Mapping[str, str], data_dir: Path) -> str:
 
     generated = secrets.token_urlsafe(48)
     secret_file.write_text(generated, encoding="utf-8")
+    try:
+        secret_file.chmod(0o600)
+    except OSError:
+        pass
     return generated
+
+
+def _clamp_int(value: int, minimum: int, maximum: int) -> int:
+    return max(minimum, min(value, maximum))
+
+
+def _clamp_float(value: float, minimum: float, maximum: float) -> float:
+    return max(minimum, min(value, maximum))
 
 
 @dataclass(frozen=True)
@@ -111,25 +123,13 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         admin_username=env.get("CATALOG_FORGE_ADMIN_USERNAME") or "admin",
         admin_password=env.get("CATALOG_FORGE_ADMIN_PASSWORD") or "",
         crawler_user_agent=env.get("CATALOG_FORGE_USER_AGENT") or DEFAULT_USER_AGENT,
-        crawler_delay_seconds=_get_float(
-            env, "CATALOG_FORGE_CRAWLER_DELAY_SECONDS", 1.0
-        ),
-        crawler_max_concurrency=_get_int(
-            env, "CATALOG_FORGE_CRAWLER_MAX_CONCURRENCY", 4
-        ),
-        crawler_max_pages=_get_int(env, "CATALOG_FORGE_CRAWLER_MAX_PAGES", 500),
-        crawler_timeout_seconds=_get_float(
-            env, "CATALOG_FORGE_CRAWLER_TIMEOUT_SECONDS", 20.0
-        ),
+        crawler_delay_seconds=_clamp_float(_get_float(env, "CATALOG_FORGE_CRAWLER_DELAY_SECONDS", 1.0), 0.0, 60.0),
+        crawler_max_concurrency=_clamp_int(_get_int(env, "CATALOG_FORGE_CRAWLER_MAX_CONCURRENCY", 4), 1, 32),
+        crawler_max_pages=_clamp_int(_get_int(env, "CATALOG_FORGE_CRAWLER_MAX_PAGES", 500), 1, 100_000),
+        crawler_timeout_seconds=_clamp_float(_get_float(env, "CATALOG_FORGE_CRAWLER_TIMEOUT_SECONDS", 20.0), 1.0, 300.0),
         allow_private_targets=_get_bool(env, "CATALOG_FORGE_ALLOW_PRIVATE", False),
-        session_max_age_seconds=_get_int(
-            env, "CATALOG_FORGE_SESSION_MAX_AGE_SECONDS", 8 * 3600
-        ),
-        login_rate_limit_attempts=_get_int(
-            env, "CATALOG_FORGE_LOGIN_RATE_LIMIT_ATTEMPTS", 5
-        ),
-        login_rate_limit_window_seconds=_get_int(
-            env, "CATALOG_FORGE_LOGIN_RATE_LIMIT_WINDOW_SECONDS", 300
-        ),
+        session_max_age_seconds=_clamp_int(_get_int(env, "CATALOG_FORGE_SESSION_MAX_AGE_SECONDS", 8 * 3600), 60, 7 * 24 * 3600),
+        login_rate_limit_attempts=_clamp_int(_get_int(env, "CATALOG_FORGE_LOGIN_RATE_LIMIT_ATTEMPTS", 5), 1, 100),
+        login_rate_limit_window_seconds=_clamp_int(_get_int(env, "CATALOG_FORGE_LOGIN_RATE_LIMIT_WINDOW_SECONDS", 300), 10, 86_400),
         store_currency=env.get("CATALOG_FORGE_STORE_CURRENCY") or "USD",
     )
