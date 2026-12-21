@@ -167,3 +167,21 @@ def test_a_failed_request_is_reported_not_raised() -> None:
 
     assert status == 500
     assert error is not None
+
+
+def test_fetcher_ignores_ambient_proxy_environment(monkeypatch) -> None:
+    # A malformed NO_PROXY (e.g. bracketed IPv6) used to crash AsyncClient
+    # construction when httpx trusted the environment.
+    monkeypatch.setenv("NO_PROXY", "localhost,[::1]")
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.invalid:3128")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="ok")
+
+    async def run() -> int:
+        fetcher = build_fetcher(handler)
+        result = await fetcher.get("https://shop.example.com/")
+        await fetcher.aclose()
+        return result.status_code
+
+    assert asyncio.run(run()) == 200

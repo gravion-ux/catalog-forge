@@ -73,7 +73,11 @@ class Fetcher:
         self._last_request: dict[str, float] = {}
         self._lock = asyncio.Lock()
         self._semaphore = asyncio.Semaphore(max(1, max_concurrency))
+        # trust_env=False: an ambient HTTP(S)_PROXY/NO_PROXY must not reroute
+        # crawl traffic around the private-address checks below, and a
+        # malformed NO_PROXY entry must not crash client construction.
         self._client = httpx.AsyncClient(
+            trust_env=False,
             follow_redirects=False,
             timeout=timeout_seconds,
             transport=transport,
